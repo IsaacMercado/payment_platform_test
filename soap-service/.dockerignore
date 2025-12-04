@@ -1,0 +1,16 @@
+vendor/
+node_modules/
+.env
+.env.*.local
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/testing/*
+storage/framework/views/*
+bootstrap/cache/*
+.git/
+.gitignore
+.editorconfig
+tests/
+phpunit.xml
+*.md
