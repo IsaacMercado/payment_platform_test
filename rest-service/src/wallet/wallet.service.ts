@@ -1,14 +1,14 @@
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { Client } from 'nestjs-soap';
-import { RegisterClientDto } from './dto/register-client.dto';
-import { RechargeWalletDto } from './dto/recharge-wallet.dto';
-import { PayDto } from './dto/pay.dto';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto';
 import { GetBalanceDto } from './dto/get-balance.dto';
+import { PayDto } from './dto/pay.dto';
+import { RechargeWalletDto } from './dto/recharge-wallet.dto';
+import { RegisterClientDto } from './dto/register-client.dto';
 
 @Injectable()
 export class WalletService {
-  constructor(@Inject('WALLET_SOAP_CLIENT') private readonly soapClient: Client) {}
+  constructor(@Inject('WALLET_SOAP_CLIENT') private readonly soapClient: Client) { }
 
   private parseSoapResponse(response: any): any {
     if (!response || !response.return) {
@@ -62,48 +62,63 @@ export class WalletService {
     return value;
   }
 
-  async registerClient(registerClientDto: RegisterClientDto) {
+  private parseDataFloats(data: any, floatFields: string[]): any {
+    for (const field of floatFields) {
+      if (data[field] !== undefined) {
+        data[field] = parseFloat(data[field]);
+      }
+    }
+    return data;
+  }
+
+  private async executeSoapRequest(
+    requestFn: () => Promise<any>,
+    floatFields: string[] = [],
+  ): Promise<any> {
     try {
-      const result = await this.soapClient.registerClientAsync(registerClientDto);
-      return this.parseSoapResponse(result[0]);
+      const result = await requestFn();
+      const data = this.parseSoapResponse(result[0]);
+      if (data.success && data.data && floatFields.length > 0) {
+        this.parseDataFloats(data.data, floatFields);
+      }
+      return data;
     } catch (error) {
       throw new InternalServerErrorException(error.message);
     }
+  }
+
+  async registerClient(registerClientDto: RegisterClientDto) {
+    return this.executeSoapRequest(
+      () => this.soapClient.registerClientAsync(registerClientDto),
+      ['wallet_balance'],
+    );
   }
 
   async rechargeWallet(rechargeWalletDto: RechargeWalletDto) {
-    try {
-      const result = await this.soapClient.rechargeWalletAsync(rechargeWalletDto);
-      return this.parseSoapResponse(result[0]);
-    } catch (error) {
-      throw new InternalServerErrorException(error.message);
-    }
+    return this.executeSoapRequest(
+      () => this.soapClient.rechargeWalletAsync(rechargeWalletDto),
+      ['previous_balance', 'amount_added', 'new_balance'],
+    );
   }
 
   async pay(payDto: PayDto) {
-    try {
-      const result = await this.soapClient.payAsync(payDto);
-      return this.parseSoapResponse(result[0]);
-    } catch (error) {
-      throw new InternalServerErrorException(error.message);
-    }
+    return this.executeSoapRequest(
+      () => this.soapClient.payAsync(payDto),
+      ['amount'],
+    );
   }
 
   async confirmPayment(confirmPaymentDto: ConfirmPaymentDto) {
-    try {
-      const result = await this.soapClient.confirmPaymentAsync(confirmPaymentDto);
-      return this.parseSoapResponse(result[0]);
-    } catch (error) {
-      throw new InternalServerErrorException(error.message);
-    }
+    return this.executeSoapRequest(
+      () => this.soapClient.confirmPaymentAsync(confirmPaymentDto),
+      ['amount_paid', 'previous_balance', 'new_balance'],
+    );
   }
 
   async getBalance(getBalanceDto: GetBalanceDto) {
-    try {
-      const result = await this.soapClient.getBalanceAsync(getBalanceDto);
-      return this.parseSoapResponse(result[0]);
-    } catch (error) {
-      throw new InternalServerErrorException(error.message);
-    }
+    return this.executeSoapRequest(
+      () => this.soapClient.getBalanceAsync(getBalanceDto),
+      ['balance'],
+    );
   }
 }
