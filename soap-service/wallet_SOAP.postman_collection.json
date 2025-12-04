@@ -1,0 +1,233 @@
+{
+    "info": {
+        "_postman_id": "b32abc0b-fef6-475a-a0ae-052c772ffa43",
+        "name": "ePayco Wallet SOAP",
+        "description": "Colección de pruebas para el servicio SOAP de Billetera Virtual.\n\nIncluye:\n- Registro de clientes\n- Recarga de billetera\n- Pagos (inicio y confirmación)\n- Consulta de saldo",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "item": [
+        {
+            "name": "1. Register Client",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "text/xml",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <registerClient>\n      <document>{{document}}</document>\n      <name>{{name}}</name>\n      <email>{{email}}</email>\n      <cellphone>{{cellphone}}</cellphone>\n    </registerClient>\n  </soap:Body>\n</soap:Envelope>",
+                    "options": {
+                        "raw": {
+                            "language": "xml"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/soap/wallet",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "soap",
+                        "wallet"
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "2. Recharge Wallet",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "text/xml",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <rechargeWallet>\n      <document>{{document}}</document>\n      <cellphone>{{cellphone}}</cellphone>\n      <value>500000</value>\n    </rechargeWallet>\n  </soap:Body>\n</soap:Envelope>",
+                    "options": {
+                        "raw": {
+                            "language": "xml"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/soap/wallet",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "soap",
+                        "wallet"
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "3. Initiate Payment",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "exec": [
+                            "// Intentar capturar el session_id de la respuesta XML",
+                            "var responseJson = xml2Json(responseBody);",
+                            "try {",
+                            "    var sessionId = responseJson['SOAP-ENV:Envelope']['SOAP-ENV:Body']['ns1:payResponse']['return']['data']['session_id'];",
+                            "    if (sessionId) {",
+                            "        pm.environment.set(\"session_id\", sessionId);",
+                            "        console.log(\"Session ID captured: \" + sessionId);",
+                            "    }",
+                            "} catch (e) {",
+                            "    console.log(\"Could not capture session_id automatically\");",
+                            "}"
+                        ],
+                        "type": "text/javascript"
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "text/xml",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <pay>\n      <document>{{document}}</document>\n      <amount>100000</amount>\n      <description>Compra de prueba Postman</description>\n    </pay>\n  </soap:Body>\n</soap:Envelope>",
+                    "options": {
+                        "raw": {
+                            "language": "xml"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/soap/wallet",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "soap",
+                        "wallet"
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "4. Confirm Payment",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "text/xml",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <confirmPayment>\n      <sessionId>{{session_id}}</sessionId>\n      <token>{{token}}</token>\n    </confirmPayment>\n  </soap:Body>\n</soap:Envelope>",
+                    "options": {
+                        "raw": {
+                            "language": "xml"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/soap/wallet",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "soap",
+                        "wallet"
+                    ]
+                }
+            },
+            "response": []
+        },
+        {
+            "name": "5. Get Balance",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "text/xml",
+                        "type": "text"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <soap:Body>\n    <getBalance>\n      <document>{{document}}</document>\n      <cellphone>{{cellphone}}</cellphone>\n    </getBalance>\n  </soap:Body>\n</soap:Envelope>",
+                    "options": {
+                        "raw": {
+                            "language": "xml"
+                        }
+                    }
+                },
+                "url": {
+                    "raw": "{{base_url}}/soap/wallet",
+                    "host": [
+                        "{{base_url}}"
+                    ],
+                    "path": [
+                        "soap",
+                        "wallet"
+                    ]
+                }
+            },
+            "response": []
+        }
+    ],
+    "variable": [
+        {
+            "key": "base_url",
+            "value": "http://localhost:8000",
+            "type": "string"
+        },
+        {
+            "key": "document",
+            "value": "1234567890",
+            "type": "string"
+        },
+        {
+            "key": "name",
+            "value": "Juan Pérez Postman",
+            "type": "string"
+        },
+        {
+            "key": "email",
+            "value": "juan.postman@example.com",
+            "type": "string"
+        },
+        {
+            "key": "cellphone",
+            "value": "+573001234567",
+            "type": "string"
+        },
+        {
+            "key": "session_id",
+            "value": "SES-...",
+            "type": "string"
+        },
+        {
+            "key": "token",
+            "value": "123456",
+            "type": "string"
+        }
+    ]
+}

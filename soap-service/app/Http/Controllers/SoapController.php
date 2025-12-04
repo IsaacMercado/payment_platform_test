@@ -11,10 +11,7 @@ class SoapController extends Controller
 {
     public function wsdl()
     {
-        $autodiscover = new AutoDiscover();
-        $autodiscover->setClass(WalletSoapService::class);
-        $autodiscover->setUri(route('soap.handle')); // The endpoint where the SOAP server listens
-        $autodiscover->setServiceName('WalletService');
+        $autodiscover = $this->configureAutoDiscover();
         
         header('Content-Type: application/xml');
         $autodiscover->handle();
@@ -23,10 +20,16 @@ class SoapController extends Controller
 
     public function handle(Request $request)
     {
-        // The URL of the WSDL
-        $wsdl = route('soap.wsdl');
+        // Generate WSDL locally to avoid HTTP loopback issues in Docker/Container environments
+        $autodiscover = $this->configureAutoDiscover();
+        
+        // Save WSDL to a temporary file
+        $wsdl = $autodiscover->generate();
+        $wsdlFile = sys_get_temp_dir() . '/wallet.wsdl';
+        $wsdl->dump($wsdlFile);
 
-        $server = new Server($wsdl, [
+        // Initialize Server with the local WSDL file
+        $server = new Server($wsdlFile, [
             'cache_wsdl' => WSDL_CACHE_NONE,
         ]);
         
@@ -36,5 +39,15 @@ class SoapController extends Controller
         $response = $server->handle();
         
         return response($response)->header('Content-Type', 'application/xml');
+    }
+
+    private function configureAutoDiscover(): AutoDiscover
+    {
+        $autodiscover = new AutoDiscover();
+        $autodiscover->setClass(WalletSoapService::class);
+        $autodiscover->setUri(route('soap.handle')); // The endpoint where the SOAP server listens
+        $autodiscover->setServiceName('WalletService');
+
+        return $autodiscover;
     }
 }

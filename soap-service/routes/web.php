@@ -7,5 +7,6 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::get('/soap/wsdl', [SoapController::class, 'wsdl'])->name('soap.wsdl');
-Route::post('/soap', [SoapController::class, 'handle'])->name('soap.handle');
+// SOAP Wallet Service routes
+Route::get('/soap/wallet', [SoapController::class, 'wsdl'])->name('soap.wsdl');
+Route::post('/soap/wallet', [SoapController::class, 'handle'])->name('soap.handle');

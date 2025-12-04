@@ -2,200 +2,446 @@
 
 namespace App\Services;
 
-use App\Models\User;
+use App\Models\Client;
+use App\Models\Wallet;
 use App\Models\Transaction;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Mail;
+use App\Models\PaymentSession;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
+/**
+ * Servicio SOAP para manejo de billetera virtual
+ *
+ * @service WalletService
+ */
 class WalletSoapService
 {
     /**
-     * Register a new client.
+     * Registrar un nuevo cliente
      *
-     * @param string $document
-     * @param string $name
-     * @param string $email
-     * @param string $cellphone
-     * @return array
+     * @param string $document Documento de identidad
+     * @param string $name Nombre completo
+     * @param string $email Correo electrónico
+     * @param string $cellphone Número de celular
+     * @return array{success: bool, cod_error: string, message_error: string, data: array}
      */
     public function registerClient($document, $name, $email, $cellphone)
     {
         try {
-            // Validate if user exists
-            if (User::where('document', $document)->orWhere('email', $email)->exists()) {
-                return $this->response(false, '01', 'El usuario ya existe con ese documento o email.');
-            }
-
-            $user = User::create([
+            // Validar datos de entrada
+            $validator = Validator::make([
                 'document' => $document,
                 'name' => $name,
                 'email' => $email,
                 'cellphone' => $cellphone,
-                'balance' => 0.0,
-                'password' => bcrypt('123456'), // Default password
+            ], [
+                'document' => 'required|string|min:6|max:20',
+                'name' => 'required|string|min:3|max:255',
+                'email' => 'required|email|max:255',
+                'cellphone' => 'required|string|min:10|max:20',
             ]);
 
-            return $this->response(true, '00', 'Cliente registrado exitosamente.', $user->toArray());
+            if ($validator->fails()) {
+                return $this->errorResponse('01', 'Datos inválidos: ' . $validator->errors()->first());
+            }
+
+            // Verificar si el cliente ya existe
+            if (Client::where('document', $document)->orWhere('email', $email)->exists()) {
+                return $this->errorResponse('02', 'El cliente ya existe con ese documento o email');
+            }
+
+            // Crear cliente
+            $client = Client::create([
+                'document' => $document,
+                'name' => $name,
+                'email' => $email,
+                'phone' => $cellphone,
+                'status' => 'active',
+                'metadata' => ['source' => 'soap'],
+            ]);
+
+            // Crear billetera asociada
+            $wallet = Wallet::create([
+                'client_id' => $client->_id,
+                'balance' => 0.00,
+                'currency' => 'COP',
+                'status' => 'active',
+            ]);
+
+            return $this->successResponse('Cliente registrado exitosamente', [
+                'client_id' => (string) $client->_id,
+                'document' => $client->document,
+                'name' => $client->name,
+                'email' => $client->email,
+                'wallet_balance' => $wallet->balance,
+            ]);
+
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
-            return $this->response(false, '500', 'Error interno del servidor: ' . $e->getMessage());
+            Log::error('Error en registerClient', [
+                'error' => $e->getMessage(),
+                'document' => $document ?? null,
+            ]);
+            return $this->errorResponse('500', 'Error interno del servidor');
         }
     }
 
     /**
-     * Recharge wallet balance.
+     * Recargar saldo de billetera
      *
-     * @param string $document
-     * @param string $cellphone
-     * @param float $value
-     * @return array
+     * @param string $document Documento de identidad
+     * @param string $cellphone Número de celular
+     * @param float $value Valor a recargar
+     * @return array{success: bool, cod_error: string, message_error: string, data: array}
      */
     public function rechargeWallet($document, $cellphone, $value)
     {
         try {
-            $user = User::where('document', $document)->where('cellphone', $cellphone)->first();
+            // Validar datos
+            $validator = Validator::make([
+                'document' => $document,
+                'cellphone' => $cellphone,
+                'value' => $value,
+            ], [
+                'document' => 'required|string',
+                'cellphone' => 'required|string',
+                'value' => 'required|numeric|min:1',
+            ]);
 
-            if (!$user) {
-                return $this->response(false, '02', 'Cliente no encontrado o datos incorrectos.');
+            if ($validator->fails()) {
+                return $this->errorResponse('01', 'Datos inválidos: ' . $validator->errors()->first());
             }
 
-            $user->balance += $value;
-            $user->save();
+            // Buscar cliente
+            $client = Client::findByDocumentAndPhone($document, $cellphone);
 
-            return $this->response(true, '00', 'Recarga exitosa.', ['new_balance' => $user->balance]);
+            if (!$client) {
+                return $this->errorResponse('02', 'Cliente no encontrado o datos incorrectos');
+            }
+
+            $wallet = $client->wallet;
+
+            if (!$wallet || $wallet->status !== 'active') {
+                return $this->errorResponse('03', 'Billetera no disponible');
+            }
+
+            try {
+                // Crear transacción
+                $transaction = Transaction::create([
+                    'wallet_id' => $wallet->_id,
+                    'client_id' => $client->_id,
+                    'type' => Transaction::TYPE_DEPOSIT,
+                    'amount' => $value,
+                    'currency' => 'COP',
+                    'status' => Transaction::STATUS_PENDING,
+                    'balance_before' => $wallet->balance,
+                    'description' => 'Recarga de billetera',
+                ]);
+
+                // Agregar fondos (con optimistic locking)
+                $wallet->addFunds($value);
+
+                // Completar transacción
+                $transaction->balance_after = $wallet->balance;
+                $transaction->markAsCompleted();
+
+                return $this->successResponse('Recarga exitosa', [
+                    'transaction_id' => (string) $transaction->_id,
+                    'previous_balance' => $transaction->balance_before,
+                    'amount_added' => $value,
+                    'new_balance' => $wallet->balance,
+                ]);
+
+            } catch (\Exception $e) {
+                if (isset($transaction)) {
+                    $transaction->markAsFailed();
+                }
+                throw $e;
+            }
+
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
-            return $this->response(false, '500', 'Error interno del servidor.');
+            Log::error('Error en rechargeWallet', [
+                'error' => $e->getMessage(),
+                'document' => $document ?? null,
+            ]);
+            return $this->errorResponse('500', $e->getMessage());
         }
     }
 
     /**
-     * Initiate a payment.
+     * Iniciar un pago (genera token)
      *
-     * @param string $document
-     * @param float $amount
-     * @return array
+     * @param string $document Documento de identidad
+     * @param float $amount Monto a pagar
+     * @param string|null $description Descripción del pago
+     * @return array{success: bool, cod_error: string, message_error: string, data: array}
      */
-    public function pay($document, $amount)
+    public function pay($document, $amount, $description = null)
     {
         try {
-            $user = User::where('document', $document)->first();
-
-            if (!$user) {
-                return $this->response(false, '02', 'Cliente no encontrado.');
-            }
-
-            if ($user->balance < $amount) {
-                return $this->response(false, '03', 'Saldo insuficiente.');
-            }
-
-            // Generate Token and Session ID
-            $token = str_pad(mt_rand(0, 999999), 6, '0', STR_PAD_LEFT);
-            $sessionId = Str::uuid()->toString();
-
-            // Save Transaction
-            Transaction::create([
-                'session_id' => $sessionId,
-                'token' => $token,
+            // Validar datos
+            $validator = Validator::make([
+                'document' => $document,
                 'amount' => $amount,
-                'client_document' => $document,
-                'status' => 'pending',
-                'expires_at' => now()->addMinutes(15),
+            ], [
+                'document' => 'required|string',
+                'amount' => 'required|numeric|min:1',
             ]);
 
-            // Simulate sending email (Log it for now)
-            Log::info("Email sent to {$user->email} with Token: {$token} and SessionID: {$sessionId}");
-            // In a real app: Mail::to($user->email)->send(new PaymentTokenMail($token, $sessionId));
+            if ($validator->fails()) {
+                return $this->errorResponse('01', 'Datos inválidos: ' . $validator->errors()->first());
+            }
 
-            return $this->response(true, '00', 'Token enviado al correo. Confirme el pago.', [
-                'session_id' => $sessionId,
-                // 'token' => $token // Uncomment for testing purposes if email is not set up
+            // Buscar cliente
+            $client = Client::where('document', $document)
+                ->where('status', 'active')
+                ->first();
+
+            if (!$client) {
+                return $this->errorResponse('02', 'Cliente no encontrado');
+            }
+
+            $wallet = $client->wallet;
+
+            if (!$wallet || $wallet->status !== 'active') {
+                return $this->errorResponse('03', 'Billetera no disponible');
+            }
+
+            // Verificar saldo suficiente
+            if (!$wallet->hasSufficientBalance($amount)) {
+                return $this->errorResponse('04', 'Saldo insuficiente', [
+                    'current_balance' => $wallet->balance,
+                    'required_amount' => $amount,
+                ]);
+            }
+
+            // Generar token y hashear
+            $token = PaymentSession::generateToken();
+            $tokenHash = PaymentSession::hashToken($token);
+
+            // Crear sesión de pago
+            $session = PaymentSession::create([
+                'wallet_id' => $wallet->_id,
+                'client_id' => $client->_id,
+                'amount' => $amount,
+                'currency' => 'COP',
+                'token_hash' => $tokenHash,
+                'status' => PaymentSession::STATUS_PENDING,
+                'purchase_details' => [
+                    'description' => $description ?? 'Pago desde billetera',
+                ],
             ]);
+
+            // Log del token (solo para desarrollo)
+            Log::info('Token de pago generado', [
+                'session_id' => $session->session_id,
+                'email' => $client->email,
+                'token' => $token, // Solo en desarrollo
+            ]);
+
+            return $this->successResponse('Token enviado al correo electrónico', [
+                'session_id' => $session->session_id,
+                'amount' => $session->amount,
+                'expires_at' => $session->expires_at->toIso8601String(),
+                // 'token' => $token, // Descomentar solo para testing
+            ]);
+
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
-            return $this->response(false, '500', 'Error interno del servidor.');
+            Log::error('Error en pay', [
+                'error' => $e->getMessage(),
+                'document' => $document ?? null,
+            ]);
+            return $this->errorResponse('500', 'Error al iniciar el pago');
         }
     }
 
     /**
-     * Confirm a payment.
+     * Confirmar un pago con token
      *
-     * @param string $sessionId
-     * @param string $token
-     * @return array
+     * @param string $sessionId ID de sesión
+     * @param string $token Token de 6 dígitos
+     * @return array{success: bool, cod_error: string, message_error: string, data: array}
      */
     public function confirmPayment($sessionId, $token)
     {
         try {
-            $transaction = Transaction::where('session_id', $sessionId)
-                ->where('token', $token)
-                ->where('status', 'pending')
-                ->first();
+            // Validar datos
+            $validator = Validator::make([
+                'sessionId' => $sessionId,
+                'token' => $token,
+            ], [
+                'sessionId' => 'required|string',
+                'token' => 'required|string|size:6',
+            ]);
 
-            if (!$transaction) {
-                return $this->response(false, '04', 'Transacción inválida o token incorrecto.');
+            if ($validator->fails()) {
+                return $this->errorResponse('01', 'Datos inválidos: ' . $validator->errors()->first());
             }
 
-            if ($transaction->expires_at < now()) {
-                $transaction->status = 'expired';
-                $transaction->save();
-                return $this->response(false, '05', 'El token ha expirado.');
+            // Buscar sesión
+            $session = PaymentSession::findBySessionId($sessionId);
+
+            if (!$session) {
+                return $this->errorResponse('02', 'Sesión de pago no encontrada');
             }
 
-            $user = User::where('document', $transaction->client_document)->first();
-
-            if ($user->balance < $transaction->amount) {
-                return $this->response(false, '03', 'Saldo insuficiente al momento de confirmar.');
+            // Verificar estado
+            if ($session->status !== PaymentSession::STATUS_PENDING) {
+                return $this->errorResponse('03', 'La sesión ya fue procesada o expiró');
             }
 
-            // Deduct balance
-            $user->balance -= $transaction->amount;
-            $user->save();
+            // Verificar expiración
+            if ($session->isExpired()) {
+                $session->status = PaymentSession::STATUS_EXPIRED;
+                $session->save();
+                return $this->errorResponse('04', 'La sesión ha expirado');
+            }
 
-            // Update transaction
-            $transaction->status = 'confirmed';
-            $transaction->save();
+            // Verificar intentos máximos
+            if ($session->attempts >= $session->max_attempts) {
+                return $this->errorResponse('05', 'Máximo de intentos alcanzado');
+            }
 
-            return $this->response(true, '00', 'Pago realizado con éxito.', ['new_balance' => $user->balance]);
+            // Verificar token
+            if (!$session->verifyToken($token)) {
+                $session->incrementAttempts();
+                return $this->errorResponse('06', 'Token incorrecto', [
+                    'remaining_attempts' => $session->max_attempts - $session->attempts,
+                ]);
+            }
+
+            $wallet = $session->wallet;
+
+            // Verificar saldo nuevamente
+            if (!$wallet->hasSufficientBalance($session->amount)) {
+                return $this->errorResponse('07', 'Saldo insuficiente al momento de confirmar');
+            }
+
+            try {
+                // Crear transacción
+                $transaction = Transaction::create([
+                    'wallet_id' => $wallet->_id,
+                    'client_id' => $session->client_id,
+                    'type' => Transaction::TYPE_PURCHASE,
+                    'amount' => $session->amount,
+                    'currency' => $session->currency,
+                    'status' => Transaction::STATUS_PENDING,
+                    'balance_before' => $wallet->balance,
+                    'description' => 'Pago confirmado',
+                    'metadata' => [
+                        'session_id' => $session->session_id,
+                    ],
+                ]);
+
+                // Descontar fondos
+                $wallet->deductFunds($session->amount);
+
+                // Completar transacción
+                $transaction->balance_after = $wallet->balance;
+                $transaction->markAsCompleted();
+
+                // Confirmar sesión
+                $session->markAsConfirmed();
+
+                return $this->successResponse('Pago realizado con éxito', [
+                    'transaction_id' => (string) $transaction->_id,
+                    'session_id' => $session->session_id,
+                    'amount_paid' => $transaction->amount,
+                    'previous_balance' => $transaction->balance_before,
+                    'new_balance' => $wallet->balance,
+                ]);
+
+            } catch (\Exception $e) {
+                if (isset($transaction)) {
+                    $transaction->markAsFailed();
+                }
+                throw $e;
+            }
+
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
-            return $this->response(false, '500', 'Error interno del servidor.');
+            Log::error('Error en confirmPayment', [
+                'error' => $e->getMessage(),
+                'session_id' => $sessionId ?? null,
+            ]);
+            return $this->errorResponse('500', 'Error al confirmar el pago');
         }
     }
 
     /**
-     * Get wallet balance.
+     * Consultar saldo de billetera
      *
-     * @param string $document
-     * @param string $cellphone
-     * @return array
+     * @param string $document Documento de identidad
+     * @param string $cellphone Número de celular
+     * @return array{success: bool, cod_error: string, message_error: string, data: array}
      */
     public function getBalance($document, $cellphone)
     {
         try {
-            $user = User::where('document', $document)->where('cellphone', $cellphone)->first();
+            // Validar datos
+            $validator = Validator::make([
+                'document' => $document,
+                'cellphone' => $cellphone,
+            ], [
+                'document' => 'required|string',
+                'cellphone' => 'required|string',
+            ]);
 
-            if (!$user) {
-                return $this->response(false, '02', 'Cliente no encontrado o datos incorrectos.');
+            if ($validator->fails()) {
+                return $this->errorResponse('01', 'Datos inválidos: ' . $validator->errors()->first());
             }
 
-            return $this->response(true, '00', 'Consulta exitosa.', ['balance' => $user->balance]);
+            // Buscar cliente
+            $client = Client::findByDocumentAndPhone($document, $cellphone);
+
+            if (!$client) {
+                return $this->errorResponse('02', 'Cliente no encontrado o datos incorrectos');
+            }
+
+            $wallet = $client->wallet;
+
+            if (!$wallet) {
+                return $this->errorResponse('03', 'Billetera no encontrada');
+            }
+
+            return $this->successResponse('Consulta exitosa', [
+                'client_name' => $client->name,
+                'document' => $client->document,
+                'balance' => $wallet->balance,
+                'currency' => $wallet->currency,
+                'formatted_balance' => number_format($wallet->balance, 2, '.', ','),
+                'wallet_status' => $wallet->status,
+            ]);
+
         } catch (\Exception $e) {
-            Log::error($e->getMessage());
-            return $this->response(false, '500', 'Error interno del servidor.');
+            Log::error('Error en getBalance', [
+                'error' => $e->getMessage(),
+                'document' => $document ?? null,
+            ]);
+            return $this->errorResponse('500', 'Error al consultar saldo');
         }
     }
 
     /**
-     * Helper to format response.
+     * Respuesta exitosa estandarizada
      */
-    private function response($success, $codError, $messageError, $data = [])
+    private function successResponse(string $message, array $data = []): array
     {
         return [
-            'success' => $success,
-            'cod_error' => $codError,
-            'message_error' => $messageError,
+            'success' => true,
+            'cod_error' => '00',
+            'message_error' => $message,
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * Respuesta de error estandarizada
+     */
+    private function errorResponse(string $code, string $message, array $data = []): array
+    {
+        return [
+            'success' => false,
+            'cod_error' => $code,
+            'message_error' => $message,
             'data' => $data,
         ];
     }
