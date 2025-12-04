@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:7.0
+    container_name: payment_platform_mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: admin123
+      MONGO_INITDB_DATABASE: payment_platform
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - payment_network
+
+  # SOAP Service (Laravel)
+  soap-service:
+    build:
+      context: ./soap-service
+      dockerfile: Dockerfile
+    container_name: payment_platform_soap
+    restart: unless-stopped
+    working_dir: /var/www/html
+    environment:
+      - DB_CONNECTION=mongodb
+      - DB_HOST=mongodb
+      - DB_PORT=27017
+      - DB_DATABASE=payment_platform
+      - DB_USERNAME=admin
+      - DB_PASSWORD=admin123
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./soap-service:/var/www/html
+      - /var/www/html/vendor
+    depends_on:
+      - mongodb
+    networks:
+      - payment_network
+    command: php artisan serve --host=0.0.0.0 --port=8000
+
+  # REST Service (NestJS)
+  rest-service:
+    build:
+      context: ./rest-service
+      dockerfile: Dockerfile
+    container_name: payment_platform_rest
+    restart: unless-stopped
+    working_dir: /app
+    environment:
+      - NODE_ENV=development
+      - SOAP_SERVICE_URL=http://soap-service:8000/soap
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./rest-service:/app
+      - /app/node_modules
+    depends_on:
+      - soap-service
+    networks:
+      - payment_network
+    command: pnpm run start:dev
+
+networks:
+  payment_network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+    driver: local
