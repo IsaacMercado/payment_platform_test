@@ -8,6 +8,8 @@ use App\Models\Transaction;
 use App\Models\PaymentSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\PaymentTokenMail;
 
 /**
  * Servicio SOAP para manejo de billetera virtual
@@ -230,6 +232,9 @@ class WalletSoapService
                     'description' => $description ?? 'Pago desde billetera',
                 ],
             ]);
+
+            // Enviar correo con el token
+            Mail::to($client->email)->send(new PaymentTokenMail($token, $amount));
 
             // Log del token (solo para desarrollo)
             Log::info('Token de pago generado', [

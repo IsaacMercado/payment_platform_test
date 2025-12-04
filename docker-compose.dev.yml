@@ -1,7 +1,6 @@
 services:
   mongodb:
     image: mongo:7.0
-    container_name: payment_platform_mongodb
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
@@ -18,8 +17,9 @@ services:
     build:
       context: ./soap-service
       dockerfile: Dockerfile.dev
-    container_name: payment_platform_soap
     working_dir: /var/www/html
+    env_file:
+      - ./soap-service/.env
     environment:
       - APP_ENV=local
       - APP_DEBUG=true
@@ -43,7 +43,6 @@ services:
     build:
       context: ./rest-service
       dockerfile: Dockerfile.dev
-    container_name: payment_platform_rest
     working_dir: /app
     environment:
       - NODE_ENV=development
@@ -58,6 +57,15 @@ services:
     networks:
       - payment_network
     command: sh -c "pnpm install && pnpm run start:dev"
+
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - payment_network
 
 networks:
   payment_network:
