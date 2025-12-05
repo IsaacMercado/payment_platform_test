@@ -42,8 +42,6 @@ Con Docker Compose no necesitas ejecutar comandos manuales; el servicio se publi
 ## ✉️ Envío de token
 
 - Los correos se envían a través de Mailpit.
-- Si `QUEUE_CONNECTION` ≠ `sync`, los correos se encolan automáticamente (`PaymentTokenMail` implementa `ShouldQueue`).
-- En los logs solo se muestra un `token_preview` para evitar exponer el token completo.
 
 ## 👮 Estándar de respuestas
 
@@ -61,12 +59,10 @@ Todas las operaciones responden con la estructura definida en los requerimientos
 ## 🛠️ Comandos útiles
 
 - `php artisan migrate` → crea las colecciones necesarias cuando se usa un conector SQL (no requerido para Mongo, pero se mantiene para compatibilidad).
-- `php artisan queue:work` → procesa correos cuando se usa un driver distinto a `sync`.
 - `php artisan tinker` → inspección manual de colecciones.
 
 ## 🔭 Observabilidad
 
-- Logs estructurados (`storage/logs/laravel.log`) con `session_id`, `document` y `cod_error`.
 - Health check (`/health`) consumido por el servicio REST para componer monitoreo.
 
 ## 📌 Próximos pasos

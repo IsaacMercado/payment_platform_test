@@ -10,7 +10,7 @@ Los tests se ejecutan **dentro de los contenedores Docker**, por lo que primero 
 
 ```bash
 # 1. Levantar los servicios
-docker compose up -d
+npm run dev
 
 # 2. Ejecutar todos los tests
 npm run test:all
@@ -47,13 +47,13 @@ npm run test:rest
 
 ```bash
 # SOAP: Un archivo específico
-docker compose exec soap-service php artisan test --filter WalletServiceTest
+./scripts/compose.sh exec soap-service php artisan test --filter WalletServiceTest
 
-# SOAP: Un test case específico
-docker compose exec soap-service php artisan test --filter it_registers_a_client_successfully
+# SOAP: Un test case específico  
+./scripts/compose.sh exec soap-service php artisan test --filter it_registers_a_client_successfully
 
 # REST: Modo watch (para desarrollo)
-docker compose exec rest-service pnpm run test:e2e --watch
+./scripts/compose.sh exec rest-service pnpm run test:e2e --watch
 ```
 
 ---
@@ -93,14 +93,15 @@ npm run seed:clean
 **Solución**:
 ```bash
 # Verificar estado de contenedores
-docker compose ps
+podman ps
+# o con docker: docker ps
 
 # Si no están corriendo, levantarlos
-docker compose up -d
+npm run dev
 
 # Verificar logs si hay problemas
-docker compose logs soap-service
-docker compose logs rest-service
+npm run logs:soap
+npm run logs:rest
 ```
 
 ### Error: "MongoDB connection refused"
@@ -110,7 +111,7 @@ docker compose logs rest-service
 **Solución**:
 ```bash
 # Reiniciar servicios
-docker compose restart
+npm run restart
 
 # O esperar unos segundos y reintentar
 sleep 10 && npm run test:all
@@ -123,11 +124,11 @@ sleep 10 && npm run test:all
 **Solución**:
 ```bash
 # Verificar conectividad entre contenedores
-docker compose exec rest-service ping -c 3 soap-service
+./scripts/compose.sh exec rest-service ping -c 3 soap-service
 
-# Si falla, recrear red de Docker
-docker compose down
-docker compose up -d
+# Si falla, recrear servicios
+npm run stop
+npm run dev
 ```
 
 ### Tests SOAP fallan con errores de Base de Datos
@@ -137,24 +138,23 @@ docker compose up -d
 **Solución**:
 ```bash
 # Verificar que MongoDB funcione
-docker compose exec mongodb mongosh --eval "db.version()"
+./scripts/compose.sh exec mongodb mongosh --eval "db.version()"
 
 # Limpiar colecciones de testing
-docker compose exec soap-service php artisan migrate:fresh
+npm run seed:clean
 ```
 
-### Error: "command not found: docker"
+### Scripts no funcionan
 
-**Problema**: Estás usando Podman en lugar de Docker.
+**Problema**: Los scripts no tienen permisos de ejecución.
 
 **Solución**:
 ```bash
-# Opción 1: Crear alias
-alias docker=podman
-alias docker-compose='podman-compose'
+# Dar permisos a los scripts
+chmod +x scripts/*.sh
 
-# Opción 2: Usar podman directamente
-podman-compose exec soap-service php artisan test
+# Verificar que funcionen
+npm run test:all
 ```
 
 ---
@@ -199,17 +199,17 @@ podman-compose exec soap-service php artisan test
 
 ```bash
 # SOAP: Verbose mode
-docker compose exec soap-service php artisan test --verbose
+./scripts/compose.sh exec soap-service php artisan test --verbose
 
 # REST: Debug mode
-docker compose exec rest-service pnpm run test:e2e --verbose
+./scripts/compose.sh exec rest-service pnpm run test:e2e --verbose
 ```
 
 ### Ejecutar con breakpoints
 
 ```bash
 # Para debugging interactivo, necesitas attachar al contenedor
-docker compose exec -it rest-service sh
+./scripts/compose.sh exec -it rest-service sh
 
 # Dentro del contenedor:
 cd /app
@@ -224,7 +224,7 @@ pnpm run test:e2e --detectOpenHandles
 
 ```bash
 # 1. Levantar servicios
-docker compose up -d
+npm run dev
 
 # 2. Hacer cambios en el código
 # (los cambios se reflejan automáticamente con hot-reload)
@@ -244,7 +244,7 @@ npm run test:all
 
 ```bash
 # Mantener tests corriendo en una terminal
-docker compose exec rest-service pnpm run test:e2e --watchAll
+./scripts/compose.sh exec rest-service pnpm run test:e2e --watchAll
 
 # En otra terminal, hacer cambios
 # Los tests se ejecutarán automáticamente
@@ -258,9 +258,10 @@ Para CI/CD, puedes usar estos comandos:
 
 ```bash
 # En tu pipeline CI/CD
-docker compose up -d --wait
+npm run dev
+sleep 15  # Esperar que servicios estén listos
 npm run test:all
-docker compose down
+npm run stop
 ```
 
 Ejemplo para GitHub Actions:
@@ -268,9 +269,10 @@ Ejemplo para GitHub Actions:
 ```yaml
 - name: Run Tests
   run: |
-    docker compose up -d --wait
+    npm run dev
+    sleep 15
     npm run test:all
-    docker compose down
+    npm run stop
 ```
 
 ---
@@ -279,9 +281,9 @@ Ejemplo para GitHub Actions:
 
 Si los tests continúan fallando:
 
-1. Verifica que todos los contenedores estén corriendo: `docker compose ps`
-2. Revisa logs de errores: `docker compose logs`
-3. Limpia y recrea todo: `docker compose down -v && docker compose up --build`
+1. Verifica que todos los contenedores estén corriendo: `podman ps` o `docker ps`
+2. Revisa logs de errores: `npm run logs`
+3. Limpia y recrea todo: `npm run clean && npm run rebuild`
 4. Verifica las variables de entorno en `.env` files
 
 Para más ayuda, consulta:

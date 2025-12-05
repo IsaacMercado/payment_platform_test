@@ -37,6 +37,7 @@ services:
       - MAIL_HOST=mailpit
       - MAIL_PORT=1025
       - MAIL_FROM_ADDRESS=noreply@paymentplatform.com
+      - QUEUE_CONNECTION=sync
     ports:
       - "8000:8000"
     volumes:

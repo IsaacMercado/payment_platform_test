@@ -21,6 +21,19 @@ docker compose up --build
 
 ---
 
+## 🛠️ Scripts Principales
+
+El proyecto incluye comandos npm para facilitar la gestión del entorno Docker/Podman. Para una guía completa, consulta [SCRIPTS.md](SCRIPTS.md).
+
+```bash
+npm run dev          # Iniciar entorno de desarrollo (con hot-reload)
+npm run prod         # Iniciar entorno de producción
+npm run logs         # Ver logs de todos los servicios
+npm run clean        # Detener y limpiar contenedores/volúmenes
+```
+
+---
+
 ## 🏗️ Arquitectura
 
 | Servicio | Stack | Rol | Puerto |
@@ -44,6 +57,18 @@ docker compose up --build
 
 ---
 
+## 🧪 Testing
+
+El proyecto cuenta con una suite de pruebas automatizadas que cubren tanto la lógica de negocio (SOAP) como la integración (REST).
+
+```bash
+npm run test:all     # Ejecuta toda la suite (SOAP + REST)
+npm run test:soap    # Tests unitarios y de feature en Laravel (PHPUnit)
+npm run test:rest    # Tests E2E en NestJS (Jest)
+```
+
+---
+
 ## 📝 API REST
 
 **Base URL**: `http://localhost:3000/api/v1`
@@ -63,8 +88,8 @@ docker compose up --build
 
 - **Documento**: 6-12 dígitos numéricos
 - **Celular**: Exactamente 10 dígitos numéricos
-- **Recarga**: Min $1, Max $10,000
-- **Pago**: Min $1, Max $50,000
+- **Recarga**: Min $1
+- **Pago**: Min $1
 
 ---
 
@@ -212,7 +237,7 @@ docker compose up -d mongodb
 
 ## 👤 Autor
 
-Isaac — Prueba técnica para ePayco
+Isaac Mercado — Prueba técnica para ePayco
 
 ---
 

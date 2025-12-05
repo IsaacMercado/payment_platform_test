@@ -242,7 +242,7 @@ class WalletSoapService
             ]);
 
             // Enviar correo con el token
-            $this->sendPaymentTokenMail($client, $token, $amount);
+            Mail::to($client->email)->send(new PaymentTokenMail($token, $amount));
 
             return $this->successResponse('Token enviado al correo electrónico', [
                 'session_id' => $session->session_id,
@@ -425,27 +425,6 @@ class WalletSoapService
                 'document' => $document ?? null,
             ]);
             return $this->errorResponse('500', 'Error al consultar saldo');
-        }
-    }
-
-    private function sendPaymentTokenMail(Client $client, string $token, float $amount): void
-    {
-        $mail = new PaymentTokenMail($token, $amount);
-        $queueDriver = config('queue.default', 'sync');
-
-        try {
-            if ($queueDriver === 'sync') {
-                Mail::to($client->email)->send($mail);
-                return;
-            }
-
-            Mail::to($client->email)->queue($mail);
-        } catch (\Exception $e) {
-            Log::error('Error al enviar token por correo', [
-                'email' => $client->email,
-                'error' => $e->getMessage(),
-            ]);
-            throw $e;
         }
     }
 

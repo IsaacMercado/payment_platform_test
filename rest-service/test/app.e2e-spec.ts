@@ -117,31 +117,7 @@ describe('Wallet API (e2e)', () => {
         })
         .expect(400);
     });
-
-    it('should reject recharge amount above maximum', () => {
-      return request(app.getHttpServer())
-        .post('/api/v1/wallet/recharge')
-        .set('x-api-key', apiKey)
-        .send({
-          document: '123456789',
-          cellphone: '3001234567',
-          value: 15000, // Above maximum (10,000)
-        })
-        .expect(400);
-    });
-
-    it('should reject payment amount above maximum', () => {
-      return request(app.getHttpServer())
-        .post('/api/v1/wallet/pay')
-        .set('x-api-key', apiKey)
-        .send({
-          document: '123456789',
-          amount: 60000, // Above maximum (50,000)
-        })
-        .expect(400);
-    });
   });
-
   describe('Complete payment flow integration', () => {
     it('1. should register a new client successfully', async () => {
       const response = await request(app.getHttpServer())

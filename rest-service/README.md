@@ -61,12 +61,11 @@ Todos los endpoints (excepto `/health`) requieren el header `x-api-key`.
 
 - Respuestas unificadas con la misma estructura que el SOAP (`success`, `cod_error`, `message_error`, `data`).
 - Manejo estandarizado de errores SOAP (timeout, fault, comunicación).
-- Logs estructurados para cada fallo en la integración SOAP.
 - Interceptor de rate limiting para evitar abusos.
+- Pruebas unitarias/e2e.
 
 ### 🧪 Próximos Pasos
 
-- Agregar pruebas unitarias/e2e (pendiente por decisión del autor).
 - Automatizar el despliegue con pipelines.
 
 ### 📚 Recursos

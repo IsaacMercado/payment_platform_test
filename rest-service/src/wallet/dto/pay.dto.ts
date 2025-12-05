@@ -17,13 +17,11 @@ export class PayDto {
 
   @ApiProperty({
     example: 10000,
-    description: 'Amount to pay (min: $1, max: $50,000)',
+    description: 'Amount to pay (min: $1)',
     minimum: 1,
-    maximum: 50000,
   })
   @IsNumber()
   @Min(1, { message: 'Payment amount must be at least $1' })
-  @Max(50000, { message: 'Payment amount cannot exceed $50,000' })
   @Type(() => Number)
   amount: number;
 

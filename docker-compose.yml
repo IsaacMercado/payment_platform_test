@@ -36,6 +36,7 @@ services:
       - MAIL_HOST=mailpit
       - MAIL_PORT=1025
       - MAIL_FROM_ADDRESS=noreply@paymentplatform.com
+      - QUEUE_CONNECTION=sync
     ports:
       - "8000:8000"
     depends_on:
@@ -45,6 +46,8 @@ services:
       - payment_network
     volumes:
       - ./soap-service:/var/www/html:Z
+    env_file:
+      - ./soap-service/.env
 
   # REST Service (NestJS)
   rest-service:
@@ -59,7 +62,6 @@ services:
       - SOAP_SERVICE_URL=http://soap-service:8000/soap
       - SOAP_WSDL_URL=http://soap-service:8000/soap?wsdl
       - SOAP_TIMEOUT_MS=5000
-      - REST_API_KEY=change-me
       - THROTTLE_TTL_SECONDS=60
       - THROTTLE_LIMIT=30
       - API_BASE_URL=http://localhost:3000
@@ -72,6 +74,8 @@ services:
     volumes:
       - ./rest-service:/app:Z
       - /app/node_modules
+    env_file:
+      - ./rest-service/.env
 
   mailpit:
     container_name: mailpit

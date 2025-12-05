@@ -27,13 +27,12 @@
                     }
                 },
                 "url": {
-                    "raw": "{{base_url}}/soap/wallet",
+                    "raw": "{{base_url}}/soap",
                     "host": [
                         "{{base_url}}"
                     ],
                     "path": [
-                        "soap",
-                        "wallet"
+                        "soap"
                     ]
                 }
             },
@@ -60,13 +59,12 @@
                     }
                 },
                 "url": {
-                    "raw": "{{base_url}}/soap/wallet",
+                    "raw": "{{base_url}}/soap",
                     "host": [
                         "{{base_url}}"
                     ],
                     "path": [
-                        "soap",
-                        "wallet"
+                        "soap"
                     ]
                 }
             },
@@ -114,13 +112,12 @@
                     }
                 },
                 "url": {
-                    "raw": "{{base_url}}/soap/wallet",
+                    "raw": "{{base_url}}/soap",
                     "host": [
                         "{{base_url}}"
                     ],
                     "path": [
-                        "soap",
-                        "wallet"
+                        "soap"
                     ]
                 }
             },
@@ -147,13 +144,12 @@
                     }
                 },
                 "url": {
-                    "raw": "{{base_url}}/soap/wallet",
+                    "raw": "{{base_url}}/soap",
                     "host": [
                         "{{base_url}}"
                     ],
                     "path": [
-                        "soap",
-                        "wallet"
+                        "soap"
                     ]
                 }
             },
@@ -180,13 +176,12 @@
                     }
                 },
                 "url": {
-                    "raw": "{{base_url}}/soap/wallet",
+                    "raw": "{{base_url}}/soap",
                     "host": [
                         "{{base_url}}"
                     ],
                     "path": [
-                        "soap",
-                        "wallet"
+                        "soap"
                     ]
                 }
             },
@@ -216,7 +211,7 @@
         },
         {
             "key": "cellphone",
-            "value": "+573001234567",
+            "value": "3001234567",
             "type": "string"
         },
         {

@@ -41,7 +41,7 @@ Todos los errores siguen la estructura:
 ```json
 {
   "success": false,
-  "cod_error": "ERROR_CODE",
+  "cod_error": "02",
   "message_error": "Descripción del error",
   "data": {}
 }
@@ -51,19 +51,17 @@ Todos los errores siguen la estructura:
 
 | Código | Descripción | HTTP Status |
 |--------|-------------|-------------|
-| `00` | Operación exitosa | 200 |
-| `VALIDATION_ERROR` | Datos inválidos en la request | 400 |
-| `CLIENT_NOT_FOUND` | Cliente no encontrado | 404 |
-| `CLIENT_ALREADY_EXISTS` | Cliente ya registrado | 409 |
-| `WALLET_NOT_FOUND` | Billetera no encontrada | 404 |
-| `INSUFFICIENT_BALANCE` | Saldo insuficiente | 400 |
-| `SESSION_NOT_FOUND` | Sesión de pago no encontrada | 404 |
-| `SESSION_EXPIRED` | Sesión de pago expirada | 400 |
-| `INVALID_TOKEN` | Token de confirmación inválido | 400 |
-| `MAX_ATTEMPTS_EXCEEDED` | Máximo de intentos excedido | 400 |
-| `SOAP_COMM_ERROR` | Error de comunicación con SOAP | 502 |
-| `SOAP_TIMEOUT` | SOAP tardó demasiado en responder | 504 |
-| `SOAP_FAULT` | Error interno del servicio SOAP | 502 |
+| `00` | Operación exitosa | 200/201 |
+| `01` | Error de validación (datos inválidos) | 400 |
+| `02` | Cliente no encontrado / ya existe | 404/409 |
+| `03` | Billetera no encontrada | 404 |
+| `04` | Saldo insuficiente | 400 |
+| `05` | Máximo de intentos excedido | 400 |
+| `06` | Token de confirmación inválido | 400 |
+| `07` | Sesión de pago no encontrada | 404 |
+| `08` | Sesión de pago expirada | 400 |
+| `SOAP_ERROR` | Error de comunicación con SOAP | 502 |
+| `SOAP_TIMEOUT` | Timeout al comunicar con SOAP | 504 |
 | `UNAUTHORIZED` | API Key inválida o faltante | 401 |
 | `TOO_MANY_REQUESTS` | Rate limit excedido | 429 |
 
@@ -74,12 +72,12 @@ Todos los errores siguen la estructura:
 ```json
 {
   "success": false,
-  "cod_error": "VALIDATION_ERROR",
-  "message_error": "Validation failed",
+  "cod_error": "01",
+  "message_error": "Datos inválidos",
   "data": {
     "errors": [
-      "Document must be at least 6 digits",
-      "Cellphone must be exactly 10 numeric digits"
+      "El documento debe tener al menos 6 dígitos",
+      "El celular debe tener exactamente 10 dígitos numéricos"
     ]
   }
 }
@@ -90,11 +88,11 @@ Todos los errores siguen la estructura:
 ```json
 {
   "success": false,
-  "cod_error": "INSUFFICIENT_BALANCE",
-  "message_error": "Saldo insuficiente para realizar la compra",
+  "cod_error": "04",
+  "message_error": "Saldo insuficiente",
   "data": {
-    "required": 50000,
-    "available": 30000
+    "current_balance": 30000,
+    "required_amount": 50000
   }
 }
 ```
@@ -104,10 +102,10 @@ Todos los errores siguen la estructura:
 ```json
 {
   "success": false,
-  "cod_error": "INVALID_TOKEN",
-  "message_error": "El token ingresado no es válido",
+  "cod_error": "06",
+  "message_error": "Token incorrecto",
   "data": {
-    "attempts_remaining": 2
+    "remaining_attempts": 2
   }
 }
 ```
@@ -335,18 +333,30 @@ X-RateLimit-Reset: 1638640000
 
 ## 🧪 Testing con Postman
 
-Colección incluida: `wallet_SOAP.postman_collection.json`
+### Colección SOAP
+
+**Archivo**: `soap-service/wallet_SOAP.postman_collection.json`  
+**Endpoint SOAP**: `http://localhost:8000/soap`
 
 **Configurar variables**:
-- `base_url`: `http://localhost:3000/api/v1`
-- `api_key`: Tu API Key del `.env`
+- `base_url`: `http://localhost:8000`
+- `document`: Tu documento de prueba
+- `cellphone`: Tu celular de prueba (10 dígitos)
+- `email`: Tu email de prueba
 
 **Tests incluidos**:
-- ✅ Registro de cliente
-- ✅ Recarga de billetera
-- ✅ Flujo completo de pago
-- ✅ Consulta de saldo
-- ✅ Validación de errores
+- ✅ Registro de cliente (SOAP)
+- ✅ Recarga de billetera (SOAP)
+- ✅ Flujo completo de pago (SOAP)
+- ✅ Consulta de saldo (SOAP)
+- ✅ Confirmación con token (SOAP)
+
+### Colección REST
+
+**Usar Swagger UI** para testing del REST API:  
+**URL**: http://localhost:3000/docs
+
+O usar cURL con ejemplos de este documento.
 
 ---
 
@@ -391,11 +401,14 @@ async function makeApiCall(endpoint, data) {
     if (!result.success) {
       // Manejar según cod_error
       switch(result.cod_error) {
-        case 'INSUFFICIENT_BALANCE':
+        case '04':
           alert('Saldo insuficiente');
           break;
-        case 'SESSION_EXPIRED':
+        case '08':
           alert('La sesión ha expirado, intenta nuevamente');
+          break;
+        case '02':
+          alert('Cliente no encontrado');
           break;
         default:
           alert(result.message_error);
