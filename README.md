@@ -82,7 +82,22 @@ npm run test:rest    # Tests E2E en NestJS (Jest)
 | `GET` | `/wallet/balance` | Consulta saldo (`document` y `cellphone` como query) | API Key |
 | `GET` | `/health` | Health check público | ❌ |
 
-> 🔑 Todos los endpoints (excepto `/health`) requieren el header `x-api-key` configurado en `REST_API_KEY`.
+### 🔑 Autenticación (API Key)
+
+Para consumir los endpoints protegidos, es obligatorio enviar el API Key.
+
+1. **¿Cuál es mi API Key?**
+   - **Modo Desarrollo** (`npm run dev`): La key preconfigurada es `dev-api-key-12345` (ver `docker-compose.dev.yml`).
+   - **Modo Producción** (`npm run prod`): Debes definir tu propia key en el archivo `rest-service/.env` (variable `REST_API_KEY`) antes de construir. Ver `rest-service/.env.example` para referencia.
+
+2. **¿Cómo usarla?**
+   - **Swagger**: Clic en el botón **Authorize**, ingresa la key y guarda.
+   - **Headers HTTP**: Debes enviar el header `x-api-key`.
+
+   ```bash
+   # Ejemplo de petición
+   curl -H "x-api-key: dev-api-key-12345" http://localhost:3000/api/v1/wallet/balance...
+   ```
 
 ### Validaciones de Negocio
 
