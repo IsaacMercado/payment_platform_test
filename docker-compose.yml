@@ -32,10 +32,15 @@ services:
       - DB_DATABASE=payment_platform
       - DB_USERNAME=admin
       - DB_PASSWORD=admin123
+      - MAIL_MAILER=smtp
+      - MAIL_HOST=mailpit
+      - MAIL_PORT=1025
+      - MAIL_FROM_ADDRESS=noreply@paymentplatform.com
     ports:
       - "8000:8000"
     depends_on:
       - mongodb
+      - mailpit
     networks:
       - payment_network
     volumes:
@@ -52,6 +57,12 @@ services:
     environment:
       - NODE_ENV=production
       - SOAP_SERVICE_URL=http://soap-service:8000/soap
+      - SOAP_WSDL_URL=http://soap-service:8000/soap?wsdl
+      - SOAP_TIMEOUT_MS=5000
+      - REST_API_KEY=change-me
+      - THROTTLE_TTL_SECONDS=60
+      - THROTTLE_LIMIT=30
+      - API_BASE_URL=http://localhost:3000
     ports:
       - "3000:3000"
     depends_on:
@@ -61,6 +72,16 @@ services:
     volumes:
       - ./rest-service:/app:Z
       - /app/node_modules
+
+  mailpit:
+    image: axllent/mailpit
+    container_name: payment_platform_mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    networks:
+      - payment_network
 
 networks:
   payment_network:

@@ -1,0 +1,38 @@
+{
+    "name": "payment-platform",
+    "version": "1.0.0",
+    "description": "Payment platform with SOAP and REST services",
+    "scripts": {
+        "dev": "docker compose -f docker-compose.dev.yml up",
+        "prod": "docker compose up --build",
+        "stop": "docker compose down",
+        "clean": "docker compose down -v && docker compose down --rmi local",
+        "logs": "docker compose logs -f",
+        "logs:rest": "docker compose logs -f rest-service",
+        "logs:soap": "docker compose logs -f soap-service",
+        "logs:db": "docker compose logs -f mongodb",
+        "restart": "docker compose restart",
+        "restart:rest": "docker compose restart rest-service",
+        "restart:soap": "docker compose restart soap-service",
+        "test:rest": "cd rest-service && pnpm run test:e2e",
+        "test:soap": "cd soap-service && php artisan test",
+        "test:all": "npm run test:rest && npm run test:soap",
+        "setup": "cp rest-service/.env.example rest-service/.env && cp soap-service/.env.example soap-service/.env && echo 'Environment files created. Edit them before running services.'",
+        "rebuild": "docker compose build --no-cache && docker compose up"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/yourusername/payment_platform_test"
+    },
+    "keywords": [
+        "payment",
+        "wallet",
+        "soap",
+        "rest",
+        "nestjs",
+        "laravel",
+        "mongodb"
+    ],
+    "author": "Isaac",
+    "license": "MIT"
+}

@@ -31,6 +31,37 @@ class Client extends Model
         'status' => 'active',
     ];
 
+    protected static bool $indexesEnsured = false;
+
+    protected static function booted(): void
+    {
+        parent::booted();
+        static::ensureIndexes();
+    }
+
+    protected static function ensureIndexes(): void
+    {
+        if (static::$indexesEnsured) {
+            return;
+        }
+
+        static::raw(function ($collection) {
+            $collection->createIndex([
+                'document' => 1,
+            ], ['unique' => true, 'name' => 'clients_document_unique']);
+
+            $collection->createIndex([
+                'email' => 1,
+            ], ['unique' => true, 'name' => 'clients_email_unique']);
+
+            $collection->createIndex([
+                'phone' => 1,
+            ], ['name' => 'clients_phone_idx']);
+        });
+
+        static::$indexesEnsured = true;
+    }
+
     // Relación: Un cliente tiene una billetera
     public function wallet()
     {

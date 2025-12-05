@@ -1,117 +1,220 @@
 # Payment Platform - Prueba Técnica ePayco
 
-Sistema de billetera virtual con arquitectura de microservicios.
+Sistema de billetera virtual compuesto por dos microservicios que cumplen los requerimientos del ejercicio y facilitan su evaluación.
+
+## 🚀 Quick Start
+
+```bash
+# 1. Clonar y configurar variables de entorno
+cp rest-service/.env.example rest-service/.env
+cp soap-service/.env.example soap-service/.env
+
+# 2. Levantar servicios con Docker
+docker compose up --build
+
+# 3. Acceder a:
+# - API REST (Swagger): http://localhost:3000/docs
+# - Mailpit (ver tokens): http://localhost:8025
+```
+
+> 💡 Consulta [DOCKER.md](DOCKER.md) para más opciones de ejecución y [API.md](API.md) para códigos de error y flujos de uso.
+
+---
 
 ## 🏗️ Arquitectura
 
-Este proyecto implementa una billetera virtual usando dos microservicios:
+| Servicio | Stack | Rol | Puerto |
+| --- | --- | --- | --- |
+| **SOAP** | Laravel 11 + MongoDB | Opera la billetera (único acceso a BD) y emite correos con tokens | 8000 |
+| **REST** | NestJS 10 | API pública que consume el SOAP, expone Swagger y aplica seguridad | 3000 |
+| **Mailpit** | axllent/mailpit | Captura de correos para observar los tokens | 8025 UI / 1025 SMTP |
 
-### 1. SOAP Service (Laravel)
-- **Tecnología**: Laravel con soporte SOAP nativo
-- **Base de datos**: MongoDB
-- **Responsabilidad**: Único servicio con acceso directo a la base de datos
-- **Puerto**: 8000
+> 📖 Ver [docs/architecture.md](docs/architecture.md) para flujos y decisiones de diseño.
 
-### 2. REST Service (NestJS)
-- **Tecnología**: NestJS con Express
-- **Responsabilidad**: API REST que actúa como puente entre clientes y el servicio SOAP
-- **Puerto**: 3000
+---
 
-## 📁 Estructura del Proyecto
+## ✅ Funcionalidades
 
+- ✅ Registro de clientes con creación automática de billetera
+- ✅ Recarga de saldo con registro de transacciones
+- ✅ Flujo de pago que genera token de 6 dígitos y lo envía por correo
+- ✅ Confirmación del pago validando token, sesión y saldo disponible
+- ✅ Consulta de saldo por documento y celular
+- ✅ Health checks públicos para ambos servicios
+
+---
+
+## 📝 API REST
+
+**Base URL**: `http://localhost:3000/api/v1`
+
+| Método | Ruta | Descripción | Auth |
+| --- | --- | --- | --- |
+| `POST` | `/clients/register` | Registra cliente | API Key |
+| `POST` | `/wallet/recharge` | Recarga billetera | API Key |
+| `POST` | `/wallet/pay` | Inicia pago y envía token | API Key |
+| `POST` | `/wallet/confirm` | Confirma pago | API Key |
+| `GET` | `/wallet/balance` | Consulta saldo (`document` y `cellphone` como query) | API Key |
+| `GET` | `/health` | Health check público | ❌ |
+
+> 🔑 Todos los endpoints (excepto `/health`) requieren el header `x-api-key` configurado en `REST_API_KEY`.
+
+### Validaciones de Negocio
+
+- **Documento**: 6-12 dígitos numéricos
+- **Celular**: Exactamente 10 dígitos numéricos
+- **Recarga**: Min $1, Max $10,000
+- **Pago**: Min $1, Max $50,000
+
+---
+
+## 🔐 Seguridad
+
+- **API Key**: Guard en todos los endpoints REST (excepto `/health`)
+- **Rate Limiting**: Configurable vía `THROTTLE_TTL_SECONDS` y `THROTTLE_LIMIT`
+- **Validación estricta**: `ValidationPipe` con `transform`, `whitelist` y `forbidNonWhitelisted`
+- **Timeouts SOAP**: La capa REST corta llamadas que tarden más de `SOAP_TIMEOUT_MS`
+- **Logging seguro**: Sin exposición de tokens ni mensajes internos
+- **Precisión monetaria**: Uso de `decimal:2` para evitar errores de redondeo
+
+---
+
+## 📚 Documentación
+
+- **Swagger**: [http://localhost:3000/docs](http://localhost:3000/docs) (usa el botón **Authorize** para cargar el API Key)
+- **Colección Postman**: `wallet_SOAP.postman_collection.json`
+- **Arquitectura**: [docs/architecture.md](docs/architecture.md)
+- **Códigos de error y flujos**: [API.md](API.md)
+- **Docker**: [DOCKER.md](DOCKER.md)
+- **Health checks**: `/api//health` (REST) y `/health` (SOAP)
+
+---
+
+## ⚙️ Configuración
+
+### Variables de Entorno Críticas
+
+**REST Service** (`rest-service/.env`):
+```env
+REST_API_KEY=your-secure-api-key-here
+SOAP_WSDL_URL=http://soap-service:8000/soap?wsdl
+SOAP_TIMEOUT_MS=5000
+THROTTLE_LIMIT=30
 ```
-payment_platform_test/
-├── soap-service/          # Servicio SOAP en Laravel
-├── rest-service/          # Servicio REST en NestJS
-├── docker-compose.yml     # Orquestación de servicios
-├── REQUERIMENTS.md        # Requerimientos de la prueba técnica
-└── README.md             # Este archivo
+
+**SOAP Service** (`soap-service/.env`):
+```env
+DB_HOST=mongodb
+DB_DATABASE=payment_platform
+DB_USERNAME=admin
+DB_PASSWORD=admin123
+MAIL_HOST=mailpit
+MAIL_PORT=1025
 ```
 
-## 🚀 Funcionalidades
+> 📋 Ver `.env.example` en cada servicio para documentación completa de todas las variables.
 
-- ✅ Registro de clientes
-- ✅ Recarga de billetera
-- ✅ Realizar pagos con confirmación por token
-- ✅ Confirmar pagos
-- ✅ Consultar saldo
+---
 
-## 🛠️ Tecnologías
+## 🐳 Ejecución Manual (sin Docker)
 
-- **Backend SOAP**: Laravel 11
-- **Backend REST**: NestJS 10
-- **Base de Datos**: MongoDB
-- **Contenedores**: Docker & Docker Compose
+### SOAP Service
 
-## 📦 Instalación
-
-### Prerrequisitos
-- PHP >= 8.2
-- Composer
-- Node.js >= 18
-- pnpm
-- Docker & Docker Compose (opcional)
-
-### Configuración
-
-#### SOAP Service
 ```bash
 cd soap-service
 composer install
 cp .env.example .env
 php artisan key:generate
+php artisan serve  # http://localhost:8000
 ```
 
-#### REST Service
+### REST Service
+
 ```bash
 cd rest-service
 pnpm install
 cp .env.example .env
+pnpm run start:dev  # http://localhost:3000
 ```
 
-## 🏃 Ejecución
+### MongoDB
 
-### Con Docker Compose (Recomendado)
 ```bash
-docker-compose up -d
+# Requiere MongoDB corriendo en localhost:27017
+# O configurar DB_HOST en .env
 ```
 
-### Manual
+---
 
-#### SOAP Service
+## 🔧 Troubleshooting
+
+### SOAP WSDL no se genera
+
+**Problema**: Error al acceder a `http://localhost:8000/soap?wsdl`
+
+**Solución**:
 ```bash
-cd soap-service
-php artisan serve
+# Verificar que el servicio SOAP esté corriendo
+docker compose logs soap-service
+
+# Reiniciar solo el servicio SOAP
+docker compose restart soap-service
 ```
 
-#### REST Service
+### Correos no se envían
+
+**Problema**: Token no llega al email
+
+**Solución**:
+- Los tokens se envían a Mailpit, NO a emails reales
+- Abrir [http://localhost:8025](http://localhost:8025) para ver los correos capturados
+- Verificar que `MAIL_HOST=mailpit` y `MAIL_PORT=1025` en SOAP `.env`
+
+### Error 502 desde REST a SOAP
+
+**Problema**: `SOAP_COMM_ERROR` al llamar endpoints
+
+**Solución**:
 ```bash
-cd rest-service
-pnpm run start:dev
+# Verificar conectividad entre servicios
+docker compose exec rest-service ping soap-service
+
+# Verificar SOAP_WSDL_URL en REST .env:
+SOAP_WSDL_URL=http://soap-service:8000/soap?wsdl
 ```
 
-## 📝 API Endpoints
+### Rate Limit excedido
 
-### REST Service (http://localhost:3000)
-- `POST /clients/register` - Registrar cliente
-- `POST /wallet/recharge` - Recargar billetera
-- `POST /wallet/pay` - Iniciar pago
-- `POST /wallet/confirm-payment` - Confirmar pago
-- `GET /wallet/balance` - Consultar saldo
+**Problema**: Error 429 Too Many Requests
 
-### SOAP Service (http://localhost:8000/soap)
-- WSDL disponible en: `http://localhost:8000/soap?wsdl`
+**Solución**:
+- Ajustar `THROTTLE_LIMIT` en `rest-service/.env` (default: 30)
+- O esperar que pase el tiempo definido en `THROTTLE_TTL_SECONDS` (default: 60s)
 
-## 🧪 Testing
+### MongoDB connection failed
 
-Puedes probar los endpoints usando:
-- Postman
-- cURL
-- Insomnia
+**Problema**: Error de conexión a base de datos
+
+**Solución**:
+```bash
+# Verificar que MongoDB esté corriendo
+docker compose ps mongodb
+
+# Ver logs de MongoDB
+docker compose logs mongodb
+
+# Recrear contenedor de MongoDB
+docker compose down mongodb
+docker compose up -d mongodb
+```
+
+---
 
 ## 👤 Autor
 
-Isaac - Prueba técnica para ePayco
+Isaac — Prueba técnica para ePayco
+
+---
 
 ## 📄 Licencia
 

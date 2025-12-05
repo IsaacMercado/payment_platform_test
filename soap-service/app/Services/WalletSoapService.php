@@ -29,6 +29,9 @@ class WalletSoapService
      */
     public function registerClient($document, $name, $email, $cellphone)
     {
+        $client = null;
+        $wallet = null;
+
         try {
             // Validar datos de entrada
             $validator = Validator::make([
@@ -77,8 +80,15 @@ class WalletSoapService
                 'email' => $client->email,
                 'wallet_balance' => $wallet->balance,
             ]);
-
         } catch (\Exception $e) {
+            if ($wallet && $wallet->exists) {
+                $wallet->delete();
+            }
+
+            if ($client && $client->exists) {
+                $client->delete();
+            }
+
             Log::error('Error en registerClient', [
                 'error' => $e->getMessage(),
                 'document' => $document ?? null,
@@ -152,20 +162,18 @@ class WalletSoapService
                     'amount_added' => $value,
                     'new_balance' => $wallet->balance,
                 ]);
-
             } catch (\Exception $e) {
                 if (isset($transaction)) {
                     $transaction->markAsFailed();
                 }
                 throw $e;
             }
-
         } catch (\Exception $e) {
             Log::error('Error en rechargeWallet', [
                 'error' => $e->getMessage(),
                 'document' => $document ?? null,
             ]);
-            return $this->errorResponse('500', $e->getMessage());
+            return $this->errorResponse('500', 'Error interno del servidor');
         }
     }
 
@@ -234,14 +242,7 @@ class WalletSoapService
             ]);
 
             // Enviar correo con el token
-            Mail::to($client->email)->send(new PaymentTokenMail($token, $amount));
-
-            // Log del token (solo para desarrollo)
-            Log::info('Token de pago generado', [
-                'session_id' => $session->session_id,
-                'email' => $client->email,
-                'token' => $token, // Solo en desarrollo
-            ]);
+            $this->sendPaymentTokenMail($client, $token, $amount);
 
             return $this->successResponse('Token enviado al correo electrónico', [
                 'session_id' => $session->session_id,
@@ -249,7 +250,6 @@ class WalletSoapService
                 'expires_at' => $session->expires_at->toIso8601String(),
                 // 'token' => $token, // Descomentar solo para testing
             ]);
-
         } catch (\Exception $e) {
             Log::error('Error en pay', [
                 'error' => $e->getMessage(),
@@ -354,14 +354,12 @@ class WalletSoapService
                     'previous_balance' => $transaction->balance_before,
                     'new_balance' => $wallet->balance,
                 ]);
-
             } catch (\Exception $e) {
                 if (isset($transaction)) {
                     $transaction->markAsFailed();
                 }
                 throw $e;
             }
-
         } catch (\Exception $e) {
             Log::error('Error en confirmPayment', [
                 'error' => $e->getMessage(),
@@ -415,13 +413,33 @@ class WalletSoapService
                 'formatted_balance' => number_format($wallet->balance, 2, '.', ','),
                 'wallet_status' => $wallet->status,
             ]);
-
         } catch (\Exception $e) {
             Log::error('Error en getBalance', [
                 'error' => $e->getMessage(),
                 'document' => $document ?? null,
             ]);
             return $this->errorResponse('500', 'Error al consultar saldo');
+        }
+    }
+
+    private function sendPaymentTokenMail(Client $client, string $token, float $amount): void
+    {
+        $mail = new PaymentTokenMail($token, $amount);
+        $queueDriver = config('queue.default', 'sync');
+
+        try {
+            if ($queueDriver === 'sync') {
+                Mail::to($client->email)->send($mail);
+                return;
+            }
+
+            Mail::to($client->email)->queue($mail);
+        } catch (\Exception $e) {
+            Log::error('Error al enviar token por correo', [
+                'email' => $client->email,
+                'error' => $e->getMessage(),
+            ]);
+            throw $e;
         }
     }
 

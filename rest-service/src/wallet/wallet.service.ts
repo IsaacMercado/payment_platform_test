@@ -1,4 +1,11 @@
-import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  GatewayTimeoutException,
+  Inject,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Client } from 'nestjs-soap';
 import { ConfirmPaymentDto } from './dto/confirm-payment.dto';
 import { GetBalanceDto } from './dto/get-balance.dto';
@@ -8,7 +15,18 @@ import { RegisterClientDto } from './dto/register-client.dto';
 
 @Injectable()
 export class WalletService {
-  constructor(@Inject('WALLET_SOAP_CLIENT') private readonly soapClient: Client) { }
+  private static readonly SOAP_TIMEOUT_ERROR = 'SOAP_TIMEOUT';
+  private readonly logger = new Logger(WalletService.name);
+  private readonly soapTimeout: number;
+
+  constructor(
+    @Inject('WALLET_SOAP_CLIENT') private readonly soapClient: Client,
+    private readonly configService: ConfigService,
+  ) {
+    this.soapTimeout = Number(
+      this.configService.get<number>('SOAP_TIMEOUT_MS', 5000),
+    );
+  }
 
   private parseSoapResponse(response: any): any {
     if (!response || !response.return) {
@@ -76,15 +94,114 @@ export class WalletService {
     floatFields: string[] = [],
   ): Promise<any> {
     try {
-      const result = await requestFn();
-      const data = this.parseSoapResponse(result[0]);
-      if (data.success && data.data && floatFields.length > 0) {
+      const result = await this.withTimeout(requestFn());
+      const [rawResponse] = Array.isArray(result) ? result : [result];
+      const data = this.parseSoapResponse(rawResponse);
+
+      if (data?.success && data.data && floatFields.length > 0) {
         this.parseDataFloats(data.data, floatFields);
       }
+
       return data;
     } catch (error) {
-      throw new InternalServerErrorException(error.message);
+      if (
+        error instanceof GatewayTimeoutException ||
+        error instanceof BadGatewayException
+      ) {
+        throw error;
+      }
+
+      if (error?.message === WalletService.SOAP_TIMEOUT_ERROR) {
+        throw new GatewayTimeoutException({
+          success: false,
+          cod_error: 'SOAP_TIMEOUT',
+          message_error: 'El servicio SOAP demoró demasiado en responder',
+          data: {},
+        });
+      }
+
+      this.logger.error(
+        `SOAP request failed: ${error?.message ?? 'Unknown error'}`,
+        error?.stack,
+      );
+      throw this.mapSoapError(error);
     }
+  }
+
+  private withTimeout<T>(promise: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout;
+
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(WalletService.SOAP_TIMEOUT_ERROR)),
+        this.soapTimeout,
+      );
+    });
+
+    return Promise.race([
+      promise.finally(() => clearTimeout(timer)),
+      timeoutPromise,
+    ]);
+  }
+
+  private mapSoapError(error: any): BadGatewayException {
+    const payload = this.extractFaultPayload(error);
+    return new BadGatewayException(payload);
+  }
+
+  private extractFaultPayload(error: any) {
+    const parsedFault = this.extractFaultFromObject(
+      error?.root?.Envelope?.Body?.Fault,
+    );
+    if (parsedFault) {
+      return parsedFault;
+    }
+
+    const xmlBody = error?.body || error?.response?.body;
+    if (typeof xmlBody === 'string') {
+      const xmlFault = this.extractFaultFromXml(xmlBody);
+      if (xmlFault) {
+        return xmlFault;
+      }
+    }
+
+    return {
+      success: false,
+      cod_error: 'SOAP_COMM_ERROR',
+      message_error: 'No fue posible comunicarse con el servicio SOAP',
+      data: {
+        detail: error?.message ?? 'unknown_error',
+      },
+    };
+  }
+
+  private extractFaultFromObject(fault: any) {
+    if (!fault) {
+      return null;
+    }
+
+    return {
+      success: false,
+      cod_error: fault.faultcode ?? 'SOAP_FAULT',
+      message_error: fault.faultstring ?? 'Error al procesar la solicitud SOAP',
+      data: fault.detail ?? {},
+    };
+  }
+
+  private extractFaultFromXml(xml: string) {
+    const codeMatch = xml.match(/<faultcode>(.*?)<\/faultcode>/i);
+    const messageMatch = xml.match(/<faultstring>(.*?)<\/faultstring>/i);
+
+    if (!codeMatch && !messageMatch) {
+      return null;
+    }
+
+    return {
+      success: false,
+      cod_error: codeMatch?.[1] ?? 'SOAP_FAULT',
+      message_error: messageMatch?.[1] ?? 'Error al procesar la solicitud SOAP',
+      data: {},
+    };
   }
 
   async registerClient(registerClientDto: RegisterClientDto) {

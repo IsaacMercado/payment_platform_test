@@ -34,9 +34,9 @@ class Transaction extends Model
     ];
 
     protected $casts = [
-        'amount' => 'float',
-        'balance_before' => 'float',
-        'balance_after' => 'float',
+        'amount' => 'decimal:2',
+        'balance_before' => 'decimal:2',
+        'balance_after' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'completed_at' => 'datetime',
@@ -47,6 +47,40 @@ class Transaction extends Model
         'currency' => 'COP',
         'status' => self::STATUS_PENDING,
     ];
+
+    protected static bool $indexesEnsured = false;
+
+    protected static function booted(): void
+    {
+        parent::booted();
+        static::ensureIndexes();
+    }
+
+    protected static function ensureIndexes(): void
+    {
+        if (static::$indexesEnsured) {
+            return;
+        }
+
+        static::raw(function ($collection) {
+            $collection->createIndex([
+                'wallet_id' => 1,
+                'created_at' => -1,
+            ], ['name' => 'transactions_wallet_created_idx']);
+
+            $collection->createIndex([
+                'client_id' => 1,
+                'created_at' => -1,
+            ], ['name' => 'transactions_client_created_idx']);
+
+            $collection->createIndex([
+                'type' => 1,
+                'status' => 1,
+            ], ['name' => 'transactions_type_status_idx']);
+        });
+
+        static::$indexesEnsured = true;
+    }
 
     public function wallet()
     {

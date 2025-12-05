@@ -1,4 +1,78 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# SOAP Service (Laravel)
+
+Servicio SOAP que implementa las operaciones centrales de la billetera virtual. Es el único componente con acceso directo a MongoDB y el responsable de enviar el token de confirmación por correo electrónico.
+
+## 🧱 Stack
+
+- Laravel 11 + PHP 8.2
+- MongoDB (colecciones `clients`, `wallets`, `transactions`, `payment_sessions`)
+- Mailpit (SMTP `mailpit:1025`) para visualizar los correos de token
+- Laminas SOAP para la generación dinámica del WSDL
+
+## 🚀 Endpoints
+
+- `GET  /soap` (`?wsdl`) → descarga del WSDL
+- `POST /soap` → endpoint SOAP
+- `GET  /health` → health check JSON
+
+## ⚙️ Configuración
+
+```bash
+cp .env.example .env
+composer install
+php artisan key:generate
+```
+
+Variables clave (`.env`):
+
+| Variable | Descripción | Default |
+| --- | --- | --- |
+| `DB_CONNECTION`/`DB_*` | Conexión a MongoDB | `mongodb` / `mongodb:27017` |
+| `MAIL_HOST`, `MAIL_PORT` | Host SMTP (Mailpit/Mailhog) | `mailpit`, `1025` |
+| `QUEUE_CONNECTION` | Driver de colas (`sync`, `database`, etc.) | `database` |
+
+## ▶️ Ejecución
+
+```bash
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+Con Docker Compose no necesitas ejecutar comandos manuales; el servicio se publica automáticamente en `http://localhost:8000`.
+
+## ✉️ Envío de token
+
+- Los correos se envían a través de Mailpit.
+- Si `QUEUE_CONNECTION` ≠ `sync`, los correos se encolan automáticamente (`PaymentTokenMail` implementa `ShouldQueue`).
+- En los logs solo se muestra un `token_preview` para evitar exponer el token completo.
+
+## 👮 Estándar de respuestas
+
+Todas las operaciones responden con la estructura definida en los requerimientos:
+
+```json
+{
+  "success": true,
+  "cod_error": "00",
+  "message_error": "Mensaje descriptivo",
+  "data": { "..." }
+}
+```
+
+## 🛠️ Comandos útiles
+
+- `php artisan migrate` → crea las colecciones necesarias cuando se usa un conector SQL (no requerido para Mongo, pero se mantiene para compatibilidad).
+- `php artisan queue:work` → procesa correos cuando se usa un driver distinto a `sync`.
+- `php artisan tinker` → inspección manual de colecciones.
+
+## 🔭 Observabilidad
+
+- Logs estructurados (`storage/logs/laravel.log`) con `session_id`, `document` y `cod_error`.
+- Health check (`/health`) consumido por el servicio REST para componer monitoreo.
+
+## 📌 Próximos pasos
+
+- Añadir pruebas Feature/Unit (pendiente a propósito para enfocarlas luego).
+- Exponer métricas (Prometheus) y tracing distribuido si se requiere en producción.<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
 <a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>

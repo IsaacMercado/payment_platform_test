@@ -34,7 +34,7 @@ class PaymentSession extends Model
     ];
 
     protected $casts = [
-        'amount' => 'float',
+        'amount' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'expires_at' => 'datetime',
@@ -51,6 +51,8 @@ class PaymentSession extends Model
         'max_attempts' => 3,
     ];
 
+    protected static bool $indexesEnsured = false;
+
     protected static function boot()
     {
         parent::boot();
@@ -66,6 +68,32 @@ class PaymentSession extends Model
                 $session->expires_at = now()->addMinutes(30);
             }
         });
+
+        static::ensureIndexes();
+    }
+
+    protected static function ensureIndexes(): void
+    {
+        if (static::$indexesEnsured) {
+            return;
+        }
+
+        static::raw(function ($collection) {
+            $collection->createIndex([
+                'session_id' => 1,
+            ], ['unique' => true, 'name' => 'payment_sessions_session_unique']);
+
+            $collection->createIndex([
+                'client_id' => 1,
+                'status' => 1,
+            ], ['name' => 'payment_sessions_client_status_idx']);
+
+            $collection->createIndex([
+                'expires_at' => 1,
+            ], ['name' => 'payment_sessions_expire_idx', 'expireAfterSeconds' => 0]);
+        });
+
+        static::$indexesEnsured = true;
     }
 
     public function wallet()

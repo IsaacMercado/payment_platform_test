@@ -7,7 +7,12 @@ export class ConfirmPaymentDto {
   @IsNotEmpty()
   sessionId: string;
 
-  @ApiProperty({ example: '123456', description: '6-digit confirmation token', minLength: 6, maxLength: 6 })
+  @ApiProperty({
+    example: '123456',
+    description: '6-digit confirmation token',
+    minLength: 6,
+    maxLength: 6,
+  })
   @IsString()
   @IsNotEmpty()
   @Length(6, 6)

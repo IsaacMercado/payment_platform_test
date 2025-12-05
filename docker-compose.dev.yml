@@ -29,12 +29,17 @@ services:
       - DB_DATABASE=payment_platform
       - DB_USERNAME=admin
       - DB_PASSWORD=admin123
+      - MAIL_MAILER=smtp
+      - MAIL_HOST=mailpit
+      - MAIL_PORT=1025
+      - MAIL_FROM_ADDRESS=noreply@paymentplatform.com
     ports:
       - "8000:8000"
     volumes:
       - ./soap-service:/var/www/html:Z
     depends_on:
       - mongodb
+      - mailpit
     networks:
       - payment_network
     command: sh -c "composer install && php artisan serve --host=0.0.0.0 --port=8000"
@@ -47,6 +52,12 @@ services:
     environment:
       - NODE_ENV=development
       - SOAP_SERVICE_URL=http://soap-service:8000/soap
+      - SOAP_WSDL_URL=http://soap-service:8000/soap?wsdl
+      - SOAP_TIMEOUT_MS=5000
+      - REST_API_KEY=change-me
+      - THROTTLE_TTL_SECONDS=60
+      - THROTTLE_LIMIT=30
+      - API_BASE_URL=http://localhost:3000
     ports:
       - "3000:3000"
     volumes:

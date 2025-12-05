@@ -21,7 +21,7 @@ class Wallet extends Model
     ];
 
     protected $casts = [
-        'balance' => 'float',
+        'balance' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'version' => 'integer',
@@ -29,10 +29,41 @@ class Wallet extends Model
 
     protected $attributes = [
         'balance' => 0.00,
-        'currency' => 'COP',
+        'currency' => 'USD',
         'status' => 'active',
         'version' => 0,
     ];
+
+    protected static bool $indexesEnsured = false;
+
+    protected static function booted(): void
+    {
+        parent::booted();
+        static::ensureIndexes();
+    }
+
+    protected static function ensureIndexes(): void
+    {
+        if (static::$indexesEnsured) {
+            return;
+        }
+
+        static::raw(function ($collection) {
+            $collection->createIndex([
+                'client_id' => 1,
+            ], ['unique' => true, 'name' => 'wallets_client_unique']);
+
+            $collection->createIndex([
+                'status' => 1,
+            ], ['name' => 'wallets_status_idx']);
+
+            $collection->createIndex([
+                'updated_at' => -1,
+            ], ['name' => 'wallets_updated_at_idx']);
+        });
+
+        static::$indexesEnsured = true;
+    }
 
     // Relación: Una billetera pertenece a un cliente
     public function client()
