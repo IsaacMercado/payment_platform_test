@@ -1,8 +1,8 @@
 services:
   # MongoDB Database
   mongodb:
+    container_name: mongodb
     image: mongo:7.0
-    container_name: payment_platform_mongodb
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: admin
@@ -17,10 +17,10 @@ services:
 
   # SOAP Service (Laravel)
   soap-service:
+    container_name: soap-service
     build:
       context: ./soap-service
       dockerfile: Dockerfile
-    container_name: payment_platform_soap
     restart: unless-stopped
     working_dir: /var/www/html
     environment:
@@ -48,10 +48,10 @@ services:
 
   # REST Service (NestJS)
   rest-service:
+    container_name: rest-service
     build:
       context: ./rest-service
       dockerfile: Dockerfile
-    container_name: payment_platform_rest
     restart: unless-stopped
     working_dir: /app
     environment:
@@ -74,8 +74,8 @@ services:
       - /app/node_modules
 
   mailpit:
-    image: axllent/mailpit
-    container_name: payment_platform_mailpit
+    container_name: mailpit
+    image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
       - "8025:8025"

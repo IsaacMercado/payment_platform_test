@@ -1,5 +1,7 @@
 services:
+  # MongoDB Database
   mongodb:
+    container_name: mongodb
     image: mongo:7.0
     restart: unless-stopped
     environment:
@@ -13,7 +15,9 @@ services:
     networks:
       - payment_network
 
+  # SOAP Service (Laravel) - Development
   soap-service:
+    container_name: soap-service
     build:
       context: ./soap-service
       dockerfile: Dockerfile.dev
@@ -44,7 +48,9 @@ services:
       - payment_network
     command: sh -c "composer install && php artisan serve --host=0.0.0.0 --port=8000"
 
+  # REST Service (NestJS) - Development
   rest-service:
+    container_name: rest-service
     build:
       context: ./rest-service
       dockerfile: Dockerfile.dev
@@ -54,9 +60,9 @@ services:
       - SOAP_SERVICE_URL=http://soap-service:8000/soap
       - SOAP_WSDL_URL=http://soap-service:8000/soap?wsdl
       - SOAP_TIMEOUT_MS=5000
-      - REST_API_KEY=change-me
+      - REST_API_KEY=dev-api-key-12345
       - THROTTLE_TTL_SECONDS=60
-      - THROTTLE_LIMIT=30
+      - THROTTLE_LIMIT=100
       - API_BASE_URL=http://localhost:3000
     ports:
       - "3000:3000"
@@ -69,12 +75,14 @@ services:
       - payment_network
     command: sh -c "pnpm install && pnpm run start:dev"
 
+  # Mailpit for email testing
   mailpit:
-    image: axllent/mailpit
+    container_name: mailpit
+    image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "8025:8025"
-      - "1025:1025"
+      - "8025:8025" # Web UI
+      - "1025:1025" # SMTP
     networks:
       - payment_network
 

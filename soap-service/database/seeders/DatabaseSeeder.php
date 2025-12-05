@@ -15,11 +15,17 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        // Para desarrollo/demo, ejecutar seeder de datos de ejemplo
+        // Uso: php artisan db:seed
+        // O específicamente: php artisan db:seed --class=DemoWalletSeeder
+        
+        if (app()->environment(['local', 'development'])) {
+            $this->call([
+                DemoWalletSeeder::class,
+            ]);
+        } else {
+            $this->command->warn('⚠️  Database seeding is disabled in ' . app()->environment() . ' environment.');
+            $this->command->info('💡 To seed demo data, run: php artisan db:seed --class=DemoWalletSeeder');
+        }
     }
 }

@@ -17,7 +17,7 @@ import { WalletService } from './wallet.service';
 @ApiSecurity('X-API-KEY')
 @Controller()
 export class WalletController {
-  constructor(private readonly walletService: WalletService) {}
+  constructor(private readonly walletService: WalletService) { }
 
   @Post('clients/register')
   @HttpCode(201)

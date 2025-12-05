@@ -44,7 +44,7 @@ class Transaction extends Model
     ];
 
     protected $attributes = [
-        'currency' => 'COP',
+        'currency' => 'USD',
         'status' => self::STATUS_PENDING,
     ];
 

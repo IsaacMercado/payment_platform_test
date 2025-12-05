@@ -69,7 +69,7 @@ class WalletSoapService
             $wallet = Wallet::create([
                 'client_id' => $client->_id,
                 'balance' => 0.00,
-                'currency' => 'COP',
+                'currency' => 'USD',
                 'status' => 'active',
             ]);
 
@@ -143,7 +143,7 @@ class WalletSoapService
                     'client_id' => $client->_id,
                     'type' => Transaction::TYPE_DEPOSIT,
                     'amount' => $value,
-                    'currency' => 'COP',
+                    'currency' => 'USD',
                     'status' => Transaction::STATUS_PENDING,
                     'balance_before' => $wallet->balance,
                     'description' => 'Recarga de billetera',
@@ -233,7 +233,7 @@ class WalletSoapService
                 'wallet_id' => $wallet->_id,
                 'client_id' => $client->_id,
                 'amount' => $amount,
-                'currency' => 'COP',
+                'currency' => 'USD',
                 'token_hash' => $tokenHash,
                 'status' => PaymentSession::STATUS_PENDING,
                 'purchase_details' => [
@@ -247,6 +247,7 @@ class WalletSoapService
             return $this->successResponse('Token enviado al correo electrónico', [
                 'session_id' => $session->session_id,
                 'amount' => $session->amount,
+                'email_sent_to' => $client->email,
                 'expires_at' => $session->expires_at->toIso8601String(),
                 // 'token' => $token, // Descomentar solo para testing
             ]);
@@ -291,6 +292,9 @@ class WalletSoapService
 
             // Verificar estado
             if ($session->status !== PaymentSession::STATUS_PENDING) {
+                if ($session->status === PaymentSession::STATUS_FAILED) {
+                    return $this->errorResponse('05', 'Máximo de intentos alcanzado');
+                }
                 return $this->errorResponse('03', 'La sesión ya fue procesada o expiró');
             }
 
@@ -303,6 +307,8 @@ class WalletSoapService
 
             // Verificar intentos máximos
             if ($session->attempts >= $session->max_attempts) {
+                $session->status = PaymentSession::STATUS_FAILED;
+                $session->save();
                 return $this->errorResponse('05', 'Máximo de intentos alcanzado');
             }
 
@@ -406,7 +412,7 @@ class WalletSoapService
             }
 
             return $this->successResponse('Consulta exitosa', [
-                'client_name' => $client->name,
+                'name' => $client->name,
                 'document' => $client->document,
                 'balance' => $wallet->balance,
                 'currency' => $wallet->currency,
